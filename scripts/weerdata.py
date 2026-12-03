@@ -148,6 +148,14 @@ def year_series(df: pd.DataFrame, jaar: int, clim: pd.DataFrame) -> pd.DataFrame
     return y
 
 
+def records(y: pd.DataFrame, clim: pd.DataFrame):
+    """Dagnummers waarop het dagrecord geëvenaard of gebroken werd: (warm, koud)."""
+    c = clim.reindex(y.index)
+    warm = y.index[y["tmax"] >= c["tmax_record"]]
+    koud = y.index[y["tmin"] <= c["tmin_record"]]
+    return warm, koud
+
+
 def monthly(df: pd.DataFrame) -> pd.DataFrame:
     """Maandtemperatuur = (gem. Tmin + gem. Tmax) / 2, neerslag = maandsom, per jaar."""
     m = df.groupby([df.index.year, df.index.month]).agg(

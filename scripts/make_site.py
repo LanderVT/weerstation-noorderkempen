@@ -136,6 +136,7 @@ def fig_temperatuur(y, clim, jaar, ref, t):
     fig = plt.figure(figsize=(10, 4.6))
     ax = fig.add_axes([0.05, 0.08, 0.89, plot_top(fig) - 0.08])
     style_axes(ax, t)
+    warm, koud = w.records(y, clim)
     clim = clim.loc[1:365]  # dag 366 bestaat enkel in schrikkeljaren
     x = clim.index.values
     ax.fill_between(x, clim["tmin_record"], clim["tmax_record"], color=t["band1"], lw=0)
@@ -144,6 +145,10 @@ def fig_temperatuur(y, clim, jaar, ref, t):
     full = y.reindex(range(1, y.index.max() + 1))
     ax.plot(full.index, full["tmax"], color=t["red"], lw=1.3)
     ax.plot(full.index, full["tmin"], color=t["blue"], lw=1.3)
+    # bolletjes: dagrecord geëvenaard of gebroken (ring in achtergrondkleur)
+    dot = dict(ls="", marker="o", ms=6, mec=t["surface"], mew=1.2, zorder=4)
+    ax.plot(warm, y.loc[warm, "tmax"], color=t["red"], **dot)
+    ax.plot(koud, y.loc[koud, "tmin"], color=t["blue"], **dot)
     last = y.index.max()
     hi, lo = y.loc[last, "tmax"], y.loc[last, "tmin"]
     gap = 7 if (hi - lo) < 3 else 0          # labels uit elkaar als de lijnen samenkomen
@@ -155,9 +160,11 @@ def fig_temperatuur(y, clim, jaar, ref, t):
     legend(ax, t, [
         Line2D([], [], color=t["red"], lw=1.6, label=f"Tmax {jaar}"),
         Line2D([], [], color=t["blue"], lw=1.6, label=f"Tmin {jaar}"),
+        Line2D([], [], color=t["red"], **dot, label=f"Dagrecord warm ({len(warm)}×)"),
+        Line2D([], [], color=t["blue"], **dot, label=f"Dagrecord koud ({len(koud)}×)"),
         Patch(color=t["band2"], label=f"Normaal (gem. Tmin – Tmax {ref})"),
         Patch(color=t["band1"], label=f"Records ({ref})"),
-    ], ncol=2)
+    ], ncol=3)
     header(fig, t, f"Temperatuur {jaar}",
            f"Dagelijkse minimum- en maximumtemperatuur, met normaal en records over {ref}")
     return fig
@@ -313,11 +320,18 @@ def build(out: Path):
     clim = w.climatology(df, jaar)
     y = w.year_series(df, jaar, clim)
 
+    # maandoverzicht: zolang het nieuwe jaar nog geen volledige maand heeft (januari),
+    # blijft het vorige, volledige jaar staan
+    eerste_maand_af = (pd.Timestamp(jaar, 1, 31)).date() <= laatste
+    maand_jaar = jaar if eerste_maand_af else jaar - 1
+    maand_ref = f"{w.EERSTE_JAAR}–{maand_jaar - 1}"
+    rec_warm, rec_koud = w.records(y, clim)
+
     for theme, t in THEMES.items():
         save(fig_temperatuur(y, clim, jaar, ref, t), out, "temperatuur", theme, t)
         save(fig_afwijking(y, jaar, ref, t), out, "afwijking", theme, t)
         save(fig_neerslag(y, clim, jaar, ref, t), out, "neerslag", theme, t)
-        save(fig_maanden(df, jaar, ref, laatste, t), out, "maanden", theme, t)
+        save(fig_maanden(df, maand_jaar, maand_ref, laatste, t), out, "maanden", theme, t)
     shutil.copy(w.CSV_PATH, out / "dagwaarden.csv")
 
     # --- kerncijfers
@@ -412,12 +426,13 @@ def build(out: Path):
 
   <h2>Figuren</h2>
   {figure("temperatuur", f"Dagelijkse Tmax en Tmin in {jaar} tegen de normaal en de records van {ref}.",
-          f"Rood en blauw: maximum- en minimumtemperatuur {jaar}. Donkergrijze band: normaal; lichtgrijze band: records {ref}.")}
+          f"Rood en blauw: maximum- en minimumtemperatuur {jaar}. Donkergrijze band: normaal; lichtgrijze band: records {ref}. "
+          f"Bolletjes: dag waarop het record van die dag geëvenaard of gebroken werd ({len(rec_warm)}× warm, {len(rec_koud)}× koud).")}
   {figure("afwijking", f"Temperatuurafwijking {jaar} t.o.v. {ref}, gemiddeld {nl(y['tano'].mean(), 2, sign=True)} °C.",
           "Rood: warmer dan normaal; blauw: kouder dan normaal.")}
   {figure("neerslag", f"Cumulatieve neerslag {jaar}: {pcum_nu:.0f} mm, normaal tot deze datum {p_norm:.0f} mm.",
           f"Blauw: {jaar}. Grijze lijn: normaal; grijze band: droogste tot natste stand op die dag in {ref}.")}
-  {figure("maanden", f"Maandtemperatuur en cumulatieve maandneerslag {jaar} tegen alle jaren sinds {w.EERSTE_JAAR}.",
+  {figure("maanden", f"Maandtemperatuur en cumulatieve maandneerslag {maand_jaar} tegen alle jaren sinds {w.EERSTE_JAAR}.",
           "Links alle jaren, rechts het gemiddelde met spreiding (± 1σ en ± 2σ).")}
 
   <h2>Laatste 14 dagen</h2>

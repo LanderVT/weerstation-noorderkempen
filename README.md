@@ -15,6 +15,14 @@ Elke ochtend draait [`.github/workflows/dagelijks.yml`](.github/workflows/dageli
 3. `scripts/make_site.py` maakt de figuren (licht en donker) en de webpagina.
 4. De website wordt gepubliceerd via GitHub Pages.
 
+### Excel gaat altijd voor
+
+Het Excel-werkboek (`WeerKempen_jaren_<jaar>.xlsx`) is de bron. Op de Mac van de
+beheerder draait `scripts/sync_excel.py` telkens wanneer het werkboek gewijzigd en
+gesloten wordt: elke dag die in Excel staat, krijgt op de website de Excel-waarden
+(correcties inbegrepen). Dagen die enkel GitHub al ophaalde, blijven behouden tot ze in
+Excel staan.
+
 ## Data
 
 `data/dagwaarden.csv` bevat één rij per dag sinds 1 januari 2010:
@@ -44,7 +52,7 @@ WU_API_KEY=... python scripts/update_data.py   # nieuwe dagen ophalen
 python scripts/make_site.py --out _site        # figuren + website in _site/
 ```
 
-Na correcties in het Excel-werkboek kan de volledige historiek opnieuw geëxporteerd worden
+Excel-waarden manueel overnemen (gebeurt normaal automatisch via `sync_excel.py`)
 (vereist `openpyxl`):
 
 ```bash
