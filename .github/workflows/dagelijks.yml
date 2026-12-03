@@ -1,0 +1,63 @@
+name: Dagelijkse update
+
+on:
+  schedule:
+    - cron: "17 5 * * *"   # elke dag om ±06:17 (winter) / ±07:17 (zomer) Belgische tijd
+  workflow_dispatch:         # manueel starten via het tabblad Actions
+  push:
+    branches: [main]
+
+permissions:
+  contents: write   # nieuwe dagen terugschrijven naar data/dagwaarden.csv
+  pages: write
+  id-token: write
+
+concurrency:
+  group: dagelijkse-update
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Nieuwe dagen ophalen bij Weather Underground
+        env:
+          WU_API_KEY: ${{ secrets.WU_API_KEY }}
+        run: python scripts/update_data.py
+
+      - name: Nieuwe dagen bewaren in de repository
+        run: |
+          if [ -n "$(git status --porcelain data/)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/
+            git commit -m "Dagwaarden t.e.m. $(tail -n 1 data/dagwaarden.csv | cut -d, -f1)"
+            git push
+          fi
+
+      - name: Figuren en website maken
+        run: python scripts/make_site.py --out _site
+
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
