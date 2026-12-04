@@ -2,7 +2,9 @@ name: Dagelijkse update
 
 on:
   schedule:
-    - cron: "17 5 * * *"   # elke dag om ±06:17 (winter) / ±07:17 (zomer) Belgische tijd
+    # GitHub start geplande runs soms (veel) later of slaat er een over: daarom 4 kansen per dag.
+    # Een extra run haalt enkel ontbrekende dagen op.
+    - cron: "17 5,9,14,20 * * *"   # ±06:17, 10:17, 15:17, 21:17 Belgische wintertijd
   workflow_dispatch:         # manueel starten via het tabblad Actions
   push:
     branches: [main]
